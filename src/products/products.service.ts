@@ -4,7 +4,8 @@ import { AxiosError } from 'axios';
 import { catchError, firstValueFrom } from 'rxjs';
 import type { GetProductsQueryDto } from './dto/get-products-query.dto';
 import type { SearchProductsQueryDto } from './dto/search-products-query.dto';
-import type { Product, ProductsResponse } from './interfaces/product.interface';
+import type { Product, ProductsResponse } from './types/product';
+import { Category } from './types/category';
 
 @Injectable()
 export class ProductsService {
@@ -17,10 +18,44 @@ export class ProductsService {
   }
 
   async search(query: SearchProductsQueryDto): Promise<ProductsResponse> {
-    return this.fetchProducts<ProductsResponse>(
+    const { q, limit = 30, skip = 0, ...restQuery } = query;
+
+    const response = await this.fetchProducts<ProductsResponse>(
       `${this.baseUrl}/search`,
-      query,
+      {
+        ...restQuery,
+        q,
+        limit: 0,
+        skip: 0,
+      },
     );
+
+    if (!q || !q.trim()) {
+      return {
+        ...response,
+        products: response.products.slice(skip, skip + limit),
+        total: response.products.length,
+        skip,
+        limit,
+      };
+    }
+
+    const normalizedQuery = q.toLowerCase().trim();
+    const filteredByTitle = response.products.filter((product) =>
+      product.title?.toLowerCase().includes(normalizedQuery),
+    );
+
+    return {
+      ...response,
+      products: filteredByTitle.slice(skip, skip + limit),
+      total: filteredByTitle.length,
+      skip,
+      limit,
+    };
+  }
+
+  async findAllCategories(): Promise<Category[]> {
+    return this.fetchProducts<Category[]>(`${this.baseUrl}/categories`);
   }
 
   async findByCategory(
@@ -44,7 +79,7 @@ export class ProductsService {
           const status = error.response?.status ?? HttpStatus.BAD_GATEWAY;
           const message =
             (error.response?.data as { message?: string })?.message ??
-            'Failed to fetch products from DummyJSON';
+            'Failed to fetch products';
           throw new HttpException(message, status);
         }),
       ),

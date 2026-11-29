@@ -2,6 +2,7 @@ import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { GetProductsQueryDto } from './dto/get-products-query.dto';
 import { SearchProductsQueryDto } from './dto/search-products-query.dto';
 import { ProductsService } from './products.service';
+import { Category } from './types/category';
 
 @Controller('products')
 export class ProductsController {
@@ -15,6 +16,11 @@ export class ProductsController {
   @Get('search')
   search(@Query() query: SearchProductsQueryDto) {
     return this.productsService.search(query);
+  }
+
+  @Get('categories')
+  findAllCategories(): Promise<Category[]> {
+    return this.productsService.findAllCategories();
   }
 
   @Get('category/:category')
